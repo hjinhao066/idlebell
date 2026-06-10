@@ -1,0 +1,40 @@
+#!/usr/bin/env python3
+"""Focus a tmux pane and bring its host terminal (Ghostty) to the front.
+
+tmux is assumed to be hosted in Ghostty (e.g. a tiled agent grid). We select the
+pane's window and pane inside tmux, then activate Ghostty so the grid is visible.
+"""
+
+import shutil
+import subprocess
+import sys
+
+TMUX_BIN = shutil.which("tmux") or "/opt/homebrew/bin/tmux"
+GHOSTTY_APP = "Ghostty"
+
+
+def focus(pane_id: str) -> int:
+    # Select the window containing the pane, then the pane itself. Best-effort:
+    # if tmux is gone the activate below still helps the user.
+    for args in (["select-window", "-t", pane_id], ["select-pane", "-t", pane_id]):
+        subprocess.run([TMUX_BIN, *args], capture_output=True, text=True)
+
+    result = subprocess.run(
+        ["open", "-a", GHOSTTY_APP],
+        capture_output=True,
+        text=True,
+    )
+    if result.returncode != 0 and result.stderr:
+        print(result.stderr.strip(), file=sys.stderr)
+    return result.returncode
+
+
+def main() -> int:
+    if len(sys.argv) != 2:
+        print(f"Usage: {sys.argv[0]} <pane-id>", file=sys.stderr)
+        return 1
+    return focus(sys.argv[1])
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

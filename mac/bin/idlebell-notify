@@ -1,0 +1,71 @@
+#!/bin/bash
+# Show a visible macOS alert and focus the matching terminal on click.
+#
+# Usage: idlebell-notify <title> <message> <kind> <a> <b>
+#   kind=term       a=<window id>  b=<tab index>   -> term-focus
+#   kind=tmux       a=<pane id>    b=<unused>      -> tmux-focus
+#   kind=agentdeck  a=<column id>  b=<unused>      -> activate AgentDeck
+
+set -euo pipefail
+
+title="${1:?title required}"
+message="${2:?message required}"
+kind="${3:?kind required}"
+a="${4:-}"
+b="${5:-}"
+
+group="idlebell-${kind}-${a}-${b}"
+log_file="${HOME}/.local/share/idlebell/notify.log"
+script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+alerter_bin="$(command -v alerter || true)"
+
+case "$kind" in
+  term)
+    focus_cmd=("${script_dir}/term-focus" "$a" "$b")
+    subtitle="Terminal · Tab ${b}"
+    ;;
+  tmux)
+    focus_cmd=("${script_dir}/tmux-focus" "$a")
+    subtitle="Ghostty · tmux ${a}"
+    ;;
+  agentdeck)
+    focus_cmd=(osascript -e 'tell application "AgentDeck" to activate')
+    subtitle="AgentDeck"
+    ;;
+  *)
+    focus_cmd=(true)
+    subtitle=""
+    ;;
+esac
+
+mkdir -p "$(dirname "$log_file")"
+echo "$(date '+%Y-%m-%d %H:%M:%S') alert ${title} ${kind}:${a}:${b}: ${message}" >> "$log_file"
+
+if [[ -n "$alerter_bin" && -x "$alerter_bin" ]]; then
+  result="$("$alerter_bin" \
+    --title "$title" \
+    --subtitle "$subtitle" \
+    --message "$message" \
+    --actions "Open" \
+    --timeout 60 \
+    --ignore-dnd \
+    --sound default \
+    --group "$group" \
+    2>/dev/null || true)"
+
+  case "$result" in
+    *CONTENTCLICKED*|*Open*|*ACTIONCLICKED*)
+      "${focus_cmd[@]}" >/dev/null 2>&1 || true
+      ;;
+  esac
+  exit 0
+fi
+
+terminal-notifier \
+  -title "$title" \
+  -subtitle "$subtitle" \
+  -message "$message" \
+  -group "$group" \
+  -ignoreDnD \
+  -sound default \
+  -execute "${focus_cmd[*]}" || true

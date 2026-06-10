@@ -1,0 +1,3 @@
+uiautomation>=2.0.18
+windows-toasts>=1.1.0
+psutil>=5.9.0

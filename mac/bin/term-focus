@@ -1,0 +1,43 @@
+#!/usr/bin/env python3
+"""Focus a specific Apple Terminal window + tab.
+
+The window is located by its stable AppleScript id (not its index), so it still
+works after windows have been reordered.
+"""
+
+import subprocess
+import sys
+
+
+def focus(window_id: int, tab: int) -> int:
+    script = f'''
+tell application "Terminal"
+    activate
+    try
+        set w to first window whose id is {window_id}
+        set selected of tab {tab} of w to true
+        set index of w to 1
+    end try
+end tell
+'''
+    result = subprocess.run(["osascript", "-e", script], capture_output=True, text=True)
+    if result.returncode != 0 and result.stderr:
+        print(result.stderr.strip(), file=sys.stderr)
+    return result.returncode
+
+
+def main() -> int:
+    if len(sys.argv) != 3:
+        print(f"Usage: {sys.argv[0]} <window-id> <tab>", file=sys.stderr)
+        return 1
+    try:
+        window_id = int(sys.argv[1])
+        tab = int(sys.argv[2])
+    except ValueError:
+        print("Window id and tab must be integers", file=sys.stderr)
+        return 1
+    return focus(window_id, tab)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
